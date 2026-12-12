@@ -1,0 +1,111 @@
+esphome:
+  name: test-broetje
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+
+logger:
+  level: DEBUG
+
+uart:
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 4800
+
+broetje:
+  id: broetje_bus
+  source_address: 0x42
+  destination_address: 0x00
+  query_interval: 250ms
+  retry_interval: 15s
+  retry_count: 3
+  on_frame:
+    then:
+      - logger.log:
+          format: "BSB frame field=0x%08X"
+          args: ["x.field_id"]
+
+sensor:
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Boiler Temperature"
+    field: boiler_temperature
+    update_interval: 30s
+
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Outside Temperature"
+    field: outside_temperature
+    update_interval: 60s
+
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Water Pressure"
+    field: water_pressure
+    update_interval: 60s
+
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Custom Raw Sensor"
+    field_id: 0x053D0519
+    type: SIGNED_TEMP
+    update_interval: 60s
+
+binary_sensor:
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Standby Status"
+    field: standby_status
+    update_interval: 60s
+
+text_sensor:
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Boiler Time"
+    field: current_time
+    update_interval: 60s
+
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "HC1 Schedule"
+    field: heating_circuit_1_schedule
+    update_interval: 5min
+
+number:
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "HC1 Comfort Setpoint"
+    field: heating_circuit_1_comfort_setpoint
+    update_interval: 60s
+
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "HC1 Curve Slope"
+    field: heating_circuit_1_curve_slope
+    update_interval: 60s
+
+switch:
+  - platform: broetje
+    broetje_id: broetje_bus
+    name: "Chimney Sweeper"
+    field: chimney_sweeper_function
+    update_interval: 60s
+
+button:
+  - platform: template
+    name: "Set HC1 Morning Schedule"
+    on_press:
+      - broetje.set_schedule:
+          id: broetje_bus
+          field: heating_circuit_1_schedule
+          schedule: "06:30-08:30,17:30-21:30"
+      - broetje.send_get:
+          id: broetje_bus
+          field: boiler_temperature
