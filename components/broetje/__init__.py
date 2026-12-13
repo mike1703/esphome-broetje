@@ -35,8 +35,6 @@ SetScheduleAction = broetje_ns.class_("SetScheduleAction", automation.Action)
 SetTimeAction = broetje_ns.class_("SetTimeAction", automation.Action)
 SendRawAction = broetje_ns.class_("SendRawAction", automation.Action)
 
-register_entity = cg.slot_list("BROETJE_ENTITY_COUNT", "register_entity", DOMAIN)
-
 CONFIG_SCHEMA = (
     cv.Schema(
         {

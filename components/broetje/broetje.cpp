@@ -1,6 +1,7 @@
 #include "broetje.h"
 #include "esphome/core/application.h"
 #include "esphome/core/log.h"
+#include <cinttypes>
 
 namespace esphome::broetje {
 
@@ -15,8 +16,8 @@ void BroetjeComponent::dump_config() {
                 "Brötje BSB:\n"
                 "  Source address: 0x%02X\n"
                 "  Destination address: 0x%02X\n"
-                "  Query interval: %u ms\n"
-                "  Retry interval: %u ms\n"
+                "  Query interval: %" PRIu32 " ms\n"
+                "  Retry interval: %" PRIu32 " ms\n"
                 "  Retry count: %u\n"
                 "  Invert bus: %s\n"
                 "  Registered entities: %zu",
@@ -24,7 +25,7 @@ void BroetjeComponent::dump_config() {
                 this->retry_interval_ms_, this->retry_count_, YESNO(this->invert_bus_), this->entities_.size());
 
   for (BroetjeEntity *entity : this->entities_) {
-    ESP_LOGCONFIG(TAG, "  Entity field=0x%08X kind=%u type=%u interval=%u ms", entity->get_field_id(),
+    ESP_LOGCONFIG(TAG, "  Entity field=0x%08" PRIX32 " kind=%u type=%u interval=%" PRIu32 " ms", entity->get_field_id(),
                   static_cast<unsigned>(entity->kind()), static_cast<unsigned>(entity->get_value_type()),
                   entity->get_update_interval());
   }
@@ -98,7 +99,7 @@ void BroetjeComponent::handle_rx_frame_(const Frame &frame, uint32_t now) {
       }
     }
   } else if (frame.packet_type == PacketType::PACKET_TYPE_NACK || frame.packet_type == PacketType::PACKET_TYPE_ERROR) {
-    ESP_LOGW(TAG, "Received %s for field 0x%08X", packet_type_to_str(frame.packet_type), frame.field_id);
+    ESP_LOGW(TAG, "Received %s for field 0x%08" PRIX32, packet_type_to_str(frame.packet_type), frame.field_id);
   }
 }
 
@@ -106,7 +107,7 @@ void BroetjeComponent::write_frame_(const Frame &frame) {
   uint8_t tx_buf[MAX_FRAME_LENGTH]{};
   const size_t len = frame.serialize(tx_buf, sizeof(tx_buf), this->invert_bus_);
   if (len == 0) {
-    ESP_LOGE(TAG, "Failed to serialize frame for field 0x%08X", frame.field_id);
+    ESP_LOGE(TAG, "Failed to serialize frame for field 0x%08" PRIX32, frame.field_id);
     return;
   }
 
@@ -127,7 +128,8 @@ bool BroetjeComponent::send_set_schedule(uint32_t field_id, const char *schedule
   uint8_t payload[24]{};
   uint8_t len = 0;
   if (!encode_schedule_str(schedule_str, payload, len)) {
-    ESP_LOGW(TAG, "Invalid schedule string for 0x%08X: '%s'", field_id, schedule_str != nullptr ? schedule_str : "");
+    ESP_LOGW(TAG, "Invalid schedule string for 0x%08" PRIX32 ": '%s'", field_id,
+             schedule_str != nullptr ? schedule_str : "");
     return false;
   }
   const Frame frame = Frame::make_set(this->source_address_, this->destination_address_, field_id, payload, len);
@@ -139,7 +141,7 @@ bool BroetjeComponent::send_set_time(uint32_t field_id, const char *time_str) {
   uint8_t payload[12]{};
   uint8_t len = 0;
   if (!encode_time_str(time_str, payload, len)) {
-    ESP_LOGW(TAG, "Invalid time string for 0x%08X: '%s'", field_id, time_str != nullptr ? time_str : "");
+    ESP_LOGW(TAG, "Invalid time string for 0x%08" PRIX32 ": '%s'", field_id, time_str != nullptr ? time_str : "");
     return false;
   }
   const Frame frame = Frame::make_set(this->source_address_, this->destination_address_, field_id, payload, len);

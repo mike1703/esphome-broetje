@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cinttypes>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -168,7 +169,7 @@ struct Frame {
     if (buf == nullptr || len == 0) {
       return;
     }
-    int pos = snprintf(buf, len, "%s 0x%02X->0x%02X field=0x%08X", packet_type_to_str(this->packet_type),
+    int pos = snprintf(buf, len, "%s 0x%02X->0x%02X field=0x%08" PRIX32, packet_type_to_str(this->packet_type),
                        this->source_address, this->destination_address, this->field_id);
     if (pos < 0 || static_cast<size_t>(pos) >= len) {
       return;

@@ -3,7 +3,7 @@ import esphome.config_validation as cv
 from esphome.components import binary_sensor
 from esphome.const import CONF_UPDATE_INTERVAL
 
-from . import BroetjeComponent, register_entity
+from . import BroetjeComponent
 from .fields import (
     CONF_BROETJE_ID,
     CONF_FIELD,
@@ -49,4 +49,4 @@ async def to_code(config):
     cg.add(var.set_off_value(config[CONF_OFF_VALUE]))
     cg.add(var.set_retry_interval(hub.get_retry_interval()))
     cg.add(var.set_retry_count(hub.get_retry_count()))
-    cg.add(register_entity(hub, var))
+    cg.add(hub.register_entity(var))

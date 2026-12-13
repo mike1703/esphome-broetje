@@ -8,6 +8,8 @@
 
 namespace esphome::broetje {
 
+static constexpr size_t BROETJE_MAX_ENTITIES = 64;
+
 class BroetjeComponent final : public Component, public uart::UARTDevice {
  public:
   void setup() override;
@@ -24,7 +26,7 @@ class BroetjeComponent final : public Component, public uart::UARTDevice {
   uint32_t get_retry_interval() const { return this->retry_interval_ms_; }
   uint8_t get_retry_count() const { return this->retry_count_; }
 
-  SLOT_LIST(BroetjeEntity, entities_, register_entity, BROETJE_ENTITY_COUNT)
+  void register_entity(BroetjeEntity *entity) { this->entities_.push_back(entity); }
 
   template<typename F> void add_on_frame_callback(F &&callback) {
     this->frame_callbacks_.add(std::forward<F>(callback));
@@ -47,6 +49,7 @@ class BroetjeComponent final : public Component, public uart::UARTDevice {
   void write_frame_(const Frame &frame);
 
   FrameParser parser_{};
+  StaticVector<BroetjeEntity *, BROETJE_MAX_ENTITIES> entities_;
   LazyCallbackManager<void(const Frame &)> frame_callbacks_{};
 
   uint32_t query_interval_ms_{250};

@@ -3,6 +3,7 @@
 #include "broetje_protocol.h"
 #include "esphome/core/defines.h"
 #include "esphome/core/log.h"
+#include <cinttypes>
 
 #ifdef USE_SENSOR
 #include "esphome/components/sensor/sensor.h"
@@ -61,7 +62,7 @@ class BroetjeEntity {
     }
     if (this->sent_get_ >= this->retry_count_) {
       if (now >= this->next_update_ms_ + this->retry_interval_ms_) {
-        ESP_LOGW(ENTITY_TAG, "Field 0x%08X: retrying GET after backoff", this->field_id_);
+        ESP_LOGW(ENTITY_TAG, "Field 0x%08" PRIX32 ": retrying GET after backoff", this->field_id_);
         this->sent_get_ = 0;
         return true;
       }
@@ -76,7 +77,7 @@ class BroetjeEntity {
     }
     if (this->sent_set_ >= this->retry_count_) {
       if (now >= this->next_set_ms_ + this->retry_interval_ms_) {
-        ESP_LOGW(ENTITY_TAG, "Field 0x%08X: retrying SET after backoff", this->field_id_);
+        ESP_LOGW(ENTITY_TAG, "Field 0x%08" PRIX32 ": retrying SET after backoff", this->field_id_);
         this->sent_set_ = 0;
         return true;
       }
@@ -132,7 +133,8 @@ class BroetjeSensor final : public BroetjeEntity, public sensor::Sensor {
   void handle_frame(const Frame &frame, uint32_t now) override {
     float val = 0.0f;
     if (!decode_float(this->value_type_, frame.payload, frame.payload_len, val)) {
-      ESP_LOGW(ENTITY_TAG, "Sensor 0x%08X: failed to decode payload (len=%u)", this->field_id_, frame.payload_len);
+      ESP_LOGW(ENTITY_TAG, "Sensor 0x%08" PRIX32 ": failed to decode payload (len=%u)", this->field_id_,
+               frame.payload_len);
       return;
     }
     this->mark_get_succeeded(now);
@@ -156,7 +158,7 @@ class BroetjeBinarySensor final : public BroetjeEntity, public binary_sensor::Bi
   void handle_frame(const Frame &frame, uint32_t now) override {
     float val = 0.0f;
     if (!decode_float(this->value_type_, frame.payload, frame.payload_len, val)) {
-      ESP_LOGW(ENTITY_TAG, "BinarySensor 0x%08X: failed to decode payload (len=%u)", this->field_id_,
+      ESP_LOGW(ENTITY_TAG, "BinarySensor 0x%08" PRIX32 ": failed to decode payload (len=%u)", this->field_id_,
                frame.payload_len);
       return;
     }
@@ -183,7 +185,7 @@ class BroetjeTextSensor final : public BroetjeEntity, public text_sensor::TextSe
   void handle_frame(const Frame &frame, uint32_t now) override {
     char buf[64]{};
     if (!decode_text(this->value_type_, frame.payload, frame.payload_len, buf, sizeof(buf))) {
-      ESP_LOGW(ENTITY_TAG, "TextSensor 0x%08X: failed to decode payload (len=%u)", this->field_id_,
+      ESP_LOGW(ENTITY_TAG, "TextSensor 0x%08" PRIX32 ": failed to decode payload (len=%u)", this->field_id_,
                frame.payload_len);
       return;
     }
@@ -205,7 +207,8 @@ class BroetjeNumber final : public BroetjeEntity, public number::Number {
   void handle_frame(const Frame &frame, uint32_t now) override {
     float val = 0.0f;
     if (!decode_float(this->value_type_, frame.payload, frame.payload_len, val)) {
-      ESP_LOGW(ENTITY_TAG, "Number 0x%08X: failed to decode payload (len=%u)", this->field_id_, frame.payload_len);
+      ESP_LOGW(ENTITY_TAG, "Number 0x%08" PRIX32 ": failed to decode payload (len=%u)", this->field_id_,
+               frame.payload_len);
       return;
     }
     this->mark_get_succeeded(now);
@@ -262,7 +265,8 @@ class BroetjeSwitch final : public BroetjeEntity, public switch_::Switch {
   void handle_frame(const Frame &frame, uint32_t now) override {
     float val = 0.0f;
     if (!decode_float(this->value_type_, frame.payload, frame.payload_len, val)) {
-      ESP_LOGW(ENTITY_TAG, "Switch 0x%08X: failed to decode payload (len=%u)", this->field_id_, frame.payload_len);
+      ESP_LOGW(ENTITY_TAG, "Switch 0x%08" PRIX32 ": failed to decode payload (len=%u)", this->field_id_,
+               frame.payload_len);
       return;
     }
     this->mark_get_succeeded(now);

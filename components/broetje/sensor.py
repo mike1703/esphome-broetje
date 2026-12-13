@@ -13,7 +13,7 @@ from esphome.const import (
     UNIT_CELSIUS,
 )
 
-from . import BroetjeComponent, register_entity
+from . import BroetjeComponent
 from .fields import (
     CONF_BROETJE_ID,
     CONF_DIVISOR,
@@ -33,21 +33,21 @@ _SENSOR_DEFAULTS = {
     "SIGNED_TEMP": {
         CONF_UNIT_OF_MEASUREMENT: UNIT_CELSIUS,
         CONF_DEVICE_CLASS: DEVICE_CLASS_TEMPERATURE,
-        CONF_STATE_CLASS: STATE_CLASS_MEASUREMENT,
+        CONF_STATE_CLASS: sensor.STATE_CLASSES[STATE_CLASS_MEASUREMENT],
         CONF_ACCURACY_DECIMALS: 1,
     },
     "BAR": {
         CONF_UNIT_OF_MEASUREMENT: "bar",
         CONF_DEVICE_CLASS: DEVICE_CLASS_PRESSURE,
-        CONF_STATE_CLASS: STATE_CLASS_MEASUREMENT,
+        CONF_STATE_CLASS: sensor.STATE_CLASSES[STATE_CLASS_MEASUREMENT],
         CONF_ACCURACY_DECIMALS: 1,
     },
     "SLOPE": {
-        CONF_STATE_CLASS: STATE_CLASS_MEASUREMENT,
+        CONF_STATE_CLASS: sensor.STATE_CLASSES[STATE_CLASS_MEASUREMENT],
         CONF_ACCURACY_DECIMALS: 2,
     },
     "NUMBER": {
-        CONF_STATE_CLASS: STATE_CLASS_MEASUREMENT,
+        CONF_STATE_CLASS: sensor.STATE_CLASSES[STATE_CLASS_MEASUREMENT],
         CONF_ACCURACY_DECIMALS: 0,
     },
 }
@@ -86,4 +86,4 @@ async def to_code(config):
     cg.add(var.set_divisor(config[CONF_DIVISOR]))
     cg.add(var.set_retry_interval(hub.get_retry_interval()))
     cg.add(var.set_retry_count(hub.get_retry_count()))
-    cg.add(register_entity(hub, var))
+    cg.add(hub.register_entity(var))
