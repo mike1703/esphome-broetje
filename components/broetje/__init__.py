@@ -20,6 +20,7 @@ MULTI_CONF = True
 CONF_SOURCE_ADDRESS = "source_address"
 CONF_DESTINATION_ADDRESS = "destination_address"
 CONF_QUERY_INTERVAL = "query_interval"
+CONF_BUS_IDLE_TIME = "bus_idle_time"
 CONF_RETRY_INTERVAL = "retry_interval"
 CONF_RETRY_COUNT = "retry_count"
 CONF_INVERT_BUS = "invert_bus"
@@ -42,6 +43,7 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_SOURCE_ADDRESS, default=0x42): cv.hex_int_range(min=0x00, max=0x7F),
             cv.Optional(CONF_DESTINATION_ADDRESS, default=0x00): cv.hex_int_range(min=0x00, max=0xFF),
             cv.Optional(CONF_QUERY_INTERVAL, default="250ms"): cv.positive_time_period_milliseconds,
+            cv.Optional(CONF_BUS_IDLE_TIME, default="100ms"): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_RETRY_INTERVAL, default="15s"): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_RETRY_COUNT, default=3): cv.int_range(min=1, max=20),
             cv.Optional(CONF_INVERT_BUS, default=True): cv.boolean,
@@ -61,6 +63,7 @@ async def to_code(config):
     cg.add(var.set_source_address(config[CONF_SOURCE_ADDRESS]))
     cg.add(var.set_destination_address(config[CONF_DESTINATION_ADDRESS]))
     cg.add(var.set_query_interval(config[CONF_QUERY_INTERVAL]))
+    cg.add(var.set_bus_idle_time(config[CONF_BUS_IDLE_TIME]))
     cg.add(var.set_retry_interval(config[CONF_RETRY_INTERVAL]))
     cg.add(var.set_retry_count(config[CONF_RETRY_COUNT]))
     cg.add(var.set_invert_bus(config[CONF_INVERT_BUS]))

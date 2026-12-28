@@ -284,6 +284,7 @@ class FrameParser {
     this->expected_len_ = 0;
   }
 
+  bool in_frame() const { return this->state_ != State::WAIT_SOF; }
   const Frame &frame() const { return this->frame_; }
   uint32_t crc_errors() const { return this->crc_errors_; }
   uint32_t length_errors() const { return this->length_errors_; }

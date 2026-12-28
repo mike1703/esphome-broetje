@@ -9,6 +9,11 @@ static const char *const TAG = "broetje";
 
 void BroetjeComponent::setup() {
   ESP_LOGCONFIG(TAG, "Setting up Brötje BSB bus...");
+  // Lower UART HW RX FIFO full threshold to 1 byte (~2.3 ms at 4800 baud) so incoming
+  // 11-27 byte BSB frames trigger the RX ISR immediately instead of hiding in the HW FIFO
+  // and causing half-duplex TX collisions.
+  this->set_rx_full_threshold(1);
+  this->set_rx_timeout(2);
 }
 
 void BroetjeComponent::dump_config() {
@@ -17,17 +22,40 @@ void BroetjeComponent::dump_config() {
                 "  Source address: 0x%02X\n"
                 "  Destination address: 0x%02X\n"
                 "  Query interval: %" PRIu32 " ms\n"
+                "  Bus idle time: %" PRIu32 " ms\n"
                 "  Retry interval: %" PRIu32 " ms\n"
                 "  Retry count: %u\n"
                 "  Invert bus: %s\n"
                 "  Registered entities: %zu",
-                this->source_address_, this->destination_address_, this->query_interval_ms_,
+                this->source_address_, this->destination_address_, this->query_interval_ms_, this->bus_idle_ms_,
                 this->retry_interval_ms_, this->retry_count_, YESNO(this->invert_bus_), this->entities_.size());
 
   for (BroetjeEntity *entity : this->entities_) {
     ESP_LOGCONFIG(TAG, "  Entity field=0x%08" PRIX32 " kind=%u type=%u interval=%" PRIu32 " ms", entity->get_field_id(),
                   static_cast<unsigned>(entity->kind()), static_cast<unsigned>(entity->get_value_type()),
                   entity->get_update_interval());
+  }
+}
+
+bool BroetjeComponent::is_bus_idle_(uint32_t now) {
+  if (this->parser_.in_frame() || this->available() > 0) {
+    return false;
+  }
+  return (now - this->last_rx_ms_) >= this->bus_idle_ms_;
+}
+
+void BroetjeComponent::enqueue_or_send_(const Frame &frame) {
+  const uint32_t now = App.get_loop_component_start_time();
+  if (this->tx_count_ == 0 && this->is_bus_idle_(now)) {
+    this->write_frame_(frame, now);
+    return;
+  }
+  if (this->tx_count_ < BROETJE_MAX_PENDING_TX) {
+    const uint8_t tail = static_cast<uint8_t>((this->tx_head_ + this->tx_count_) % BROETJE_MAX_PENDING_TX);
+    this->pending_tx_[tail] = frame;
+    this->tx_count_++;
+  } else {
+    ESP_LOGW(TAG, "Pending TX queue full; dropping frame for field 0x%08" PRIX32, frame.field_id);
   }
 }
 
@@ -39,9 +67,29 @@ void BroetjeComponent::loop() {
     if (!this->read_byte(&byte)) {
       break;
     }
+    this->last_rx_ms_ = now;
     if (this->parser_.feed(byte, this->invert_bus_)) {
       this->handle_rx_frame_(this->parser_.frame(), now);
     }
+  }
+
+  // Recover from a stalled/corrupted partial RX frame so it cannot block TX forever
+  if (this->parser_.in_frame() && (now - this->last_rx_ms_) > BROETJE_FRAME_RX_TIMEOUT_MS) {
+    ESP_LOGV(TAG, "Resetting stalled partial RX frame");
+    this->parser_.reset();
+  }
+
+  if (!this->is_bus_idle_(now)) {
+    return;
+  }
+
+  // Priority 0: deferred action frames (send_get / set_schedule / set_time / send_raw)
+  if (this->tx_count_ > 0) {
+    const Frame frame = this->pending_tx_[this->tx_head_];
+    this->tx_head_ = static_cast<uint8_t>((this->tx_head_ + 1) % BROETJE_MAX_PENDING_TX);
+    this->tx_count_--;
+    this->write_frame_(frame, now);
+    return;
   }
 
   if (this->entities_.empty() || (now - this->last_tx_ms_) < this->query_interval_ms_) {
@@ -53,8 +101,7 @@ void BroetjeComponent::loop() {
     if (entity->is_writable() && entity->is_ready_to_set(now)) {
       Frame frame;
       if (entity->build_write_frame(this->source_address_, this->destination_address_, frame)) {
-        this->write_frame_(frame);
-        this->last_tx_ms_ = now;
+        this->write_frame_(frame, now);
         if (entity->is_broadcast()) {
           entity->on_write_ack(now);
         }
@@ -70,8 +117,7 @@ void BroetjeComponent::loop() {
     BroetjeEntity *entity = this->entities_[idx];
     if (entity->is_ready_to_get(now)) {
       const Frame frame = entity->create_get_frame(this->source_address_, this->destination_address_, now);
-      this->write_frame_(frame);
-      this->last_tx_ms_ = now;
+      this->write_frame_(frame, now);
       this->poll_cursor_ = (idx + 1) % count;
       return;
     }
@@ -103,7 +149,7 @@ void BroetjeComponent::handle_rx_frame_(const Frame &frame, uint32_t now) {
   }
 }
 
-void BroetjeComponent::write_frame_(const Frame &frame) {
+void BroetjeComponent::write_frame_(const Frame &frame, uint32_t now) {
   uint8_t tx_buf[MAX_FRAME_LENGTH]{};
   const size_t len = frame.serialize(tx_buf, sizeof(tx_buf), this->invert_bus_);
   if (len == 0) {
@@ -117,11 +163,13 @@ void BroetjeComponent::write_frame_(const Frame &frame) {
 
   this->write_array(tx_buf, len);
   this->flush();
+  this->last_tx_ms_ = now;
+  this->last_rx_ms_ = now;
 }
 
 void BroetjeComponent::send_get(uint32_t field_id) {
   const Frame frame = Frame::make_get(this->source_address_, this->destination_address_, field_id);
-  this->write_frame_(frame);
+  this->enqueue_or_send_(frame);
 }
 
 bool BroetjeComponent::send_set_schedule(uint32_t field_id, const char *schedule_str) {
@@ -133,7 +181,7 @@ bool BroetjeComponent::send_set_schedule(uint32_t field_id, const char *schedule
     return false;
   }
   const Frame frame = Frame::make_set(this->source_address_, this->destination_address_, field_id, payload, len);
-  this->write_frame_(frame);
+  this->enqueue_or_send_(frame);
   return true;
 }
 
@@ -145,7 +193,7 @@ bool BroetjeComponent::send_set_time(uint32_t field_id, const char *time_str) {
     return false;
   }
   const Frame frame = Frame::make_set(this->source_address_, this->destination_address_, field_id, payload, len);
-  this->write_frame_(frame);
+  this->enqueue_or_send_(frame);
   return true;
 }
 
@@ -159,7 +207,7 @@ void BroetjeComponent::send_raw(PacketType type, uint32_t field_id, const uint8_
   if (frame.payload_len > 0 && data != nullptr) {
     std::memcpy(frame.payload, data, frame.payload_len);
   }
-  this->write_frame_(frame);
+  this->enqueue_or_send_(frame);
 }
 
 }  // namespace esphome::broetje

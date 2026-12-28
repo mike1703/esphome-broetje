@@ -10,11 +10,16 @@ using namespace esphome::broetje;
 static void test_parse_get_message() {
   const uint8_t data[] = {220, 194, 0, 11, 6, 61, 5, 25, 240, 36, 62};
   FrameParser parser;
+  assert(!parser.in_frame());
   bool got_frame = false;
-  for (uint8_t b : data) {
-    got_frame = parser.feed(b, false);
+  for (size_t i = 0; i < sizeof(data); i++) {
+    got_frame = parser.feed(data[i], false);
+    if (i + 1 < sizeof(data)) {
+      assert(parser.in_frame());
+    }
   }
   assert(got_frame);
+  assert(!parser.in_frame());
   const Frame &f = parser.frame();
   assert(f.destination_address == 0);
   assert(f.source_address == 66);
@@ -32,11 +37,16 @@ static void test_parse_get_message() {
 static void test_parse_ret_message() {
   const uint8_t data[] = {220, 128, 66, 14, 7, 5, 61, 25, 240, 0, 0, 15, 29, 116};
   FrameParser parser;
+  assert(!parser.in_frame());
   bool got_frame = false;
-  for (uint8_t b : data) {
-    got_frame = parser.feed(b, false);
+  for (size_t i = 0; i < sizeof(data); i++) {
+    got_frame = parser.feed(data[i], false);
+    if (i + 1 < sizeof(data)) {
+      assert(parser.in_frame());
+    }
   }
   assert(got_frame);
+  assert(!parser.in_frame());
   const Frame &f = parser.frame();
   assert(f.destination_address == 66);
   assert(f.source_address == 0);
