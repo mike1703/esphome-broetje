@@ -114,11 +114,13 @@ def _action_field_schema(extra: dict) -> cv.Schema:
 
 
 async def _resolve_action_field_id(var, config, template_arg, args):
-    if (field_name := config.get(CONF_FIELD)) is not None:
-        cg.add(var.set_field_id(FIELDS[field_name].field_id))
-    else:
-        template_ = await cg.templatable(config[CONF_FIELD_ID], args, cg.uint32)
-        cg.add(var.set_field_id(template_))
+    raw_field_id = (
+        FIELDS[field_name].field_id
+        if (field_name := config.get(CONF_FIELD)) is not None
+        else config[CONF_FIELD_ID]
+    )
+    template_ = await cg.templatable(raw_field_id, args, cg.uint32)
+    cg.add(var.set_field_id(template_))
 
 
 @automation.register_action("broetje.send_get", SendGetAction, _action_field_schema({}), synchronous=True)
