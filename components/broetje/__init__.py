@@ -15,6 +15,7 @@ from .fields import (
     CONF_FIELD_ID,
     FIELDS,
     PACKET_TYPES,
+    PacketType,
     broetje_ns,
 )
 
@@ -176,7 +177,8 @@ async def send_raw_to_code(config, action_id, template_arg, args):
     parent = await cg.get_variable(config[CONF_ID])
     var = cg.new_Pvariable(action_id, template_arg, parent)
     await _resolve_action_field_id(var, config, template_arg, args)
-    cg.add(var.set_packet_type(config[CONF_PACKET_TYPE]))
+    pkt = await cg.templatable(config[CONF_PACKET_TYPE], args, PacketType)
+    cg.add(var.set_packet_type(pkt))
     data = await cg.templatable(config[CONF_DATA], args, cg.std_vector.template(cg.uint8))
     cg.add(var.set_data(data))
     return var
