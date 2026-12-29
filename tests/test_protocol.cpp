@@ -127,12 +127,23 @@ static void test_codecs() {
   assert(decode_float(ValueType::VALUE_TYPE_BOOL_SETTING, buf, len, val));
   assert(val == 1.0f);
 
-  // Time
-  assert(encode_time_str("2025-01-02T12:34:56", buf, len));
+  // Time: verify SET enable_byte (0x01), ISO weekday (1=Mon..7=Sun), and round-trip decode
+  assert(encode_time_str("2025-01-02T12:34:56", buf, len));  // Thursday
   assert(len == 9);
+  assert(buf[0] == 0x01);  // SET enable_byte
+  assert(buf[1] == 125 && buf[2] == 1 && buf[3] == 2);
+  assert(buf[4] == 4);  // Thursday = 4
+  assert(buf[5] == 12 && buf[6] == 34 && buf[7] == 56 && buf[8] == 0x00);
   char text[64]{};
   assert(decode_time(buf, len, text, sizeof(text)));
   assert(std::strcmp(text, "2025-01-02T12:34:56") == 0);
+
+  // Additional weekday edge cases (Monday, Saturday, Sunday, leap day)
+  assert(iso_day_of_week(2024, 11, 11) == 1);  // Monday
+  assert(iso_day_of_week(2023, 11, 11) == 6);  // Saturday
+  assert(iso_day_of_week(2026, 12, 27) == 7);  // Sunday
+  assert(iso_day_of_week(2024, 2, 29) == 4);   // Leap day Thursday
+  assert(iso_day_of_week(2026, 12, 29) == 2);  // Tuesday
 
   // Schedule
   assert(encode_schedule_str("06:50-07:10,18:30-18:50", buf, len));

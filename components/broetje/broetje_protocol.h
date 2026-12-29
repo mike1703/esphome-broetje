@@ -497,22 +497,33 @@ inline bool decode_time(const uint8_t *payload, uint8_t len, char *buf, size_t b
   return true;
 }
 
-/// Encode date/time into a 9-byte BSB Time payload.
+/// Compute ISO day of week (1 = Monday .. 7 = Sunday) using Zeller's congruence.
+inline uint8_t iso_day_of_week(uint16_t year, uint8_t month, uint8_t day) {
+  int m = month;
+  int y = year;
+  if (m < 3) {
+    m += 12;
+    y--;
+  }
+  return static_cast<uint8_t>((((13 * m + 3) / 5 + day + y + y / 4 - y / 100 + y / 400) % 7) + 1);
+}
+
+/// Encode date/time into a 9-byte BSB Time payload for SET frames.
 inline bool encode_time(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute, uint8_t second,
                         uint8_t *out, uint8_t &out_len) {
   if (out == nullptr || year < 1900 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 ||
       second > 59) {
     return false;
   }
-  out[0] = 0x00;
+  out[0] = 0x01;  // BSB SET enable_byte for VT_DATETIME (0x01 = enable, 0x00 = disable)
   out[1] = static_cast<uint8_t>(year - 1900);
   out[2] = month;
   out[3] = day;
-  out[4] = 0x06;
+  out[4] = iso_day_of_week(year, month, day);
   out[5] = hour;
   out[6] = minute;
   out[7] = second;
-  out[8] = 0x00;
+  out[8] = 0x00;  // date_flag: 0x00 = full date+time (VT_DATETIME)
   out_len = 9;
   return true;
 }
