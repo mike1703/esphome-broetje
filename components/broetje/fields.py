@@ -45,7 +45,7 @@ FIELDS: dict[str, FieldSpec] = {
     # System, maintenance & diagnostics
     "standby_status": FieldSpec(0x053D0236, "Standby Status", 2206, "BOOL_SETTING"),
     "water_pressure": FieldSpec(0x053D19F0, "Wasserdruck", 8327, "BAR"),
-    "current_time": FieldSpec(0x0500006C, "Uhrzeit / Datum", 0, "TIME", writeable=True),
+    "current_time": FieldSpec(0x053D000B, "Uhrzeit / Datum", 0, "TIME", writeable=True),
     "chimney_sweeper_function": FieldSpec(
         0x0D3D092A, "Schornsteinfegerfunktion", 7130, "BOOL_SETTING", writeable=True
     ),
