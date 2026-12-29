@@ -21,7 +21,7 @@ BroetjeTextSensor = broetje_ns.class_("BroetjeTextSensor", text_sensor.TextSenso
 
 CONFIG_SCHEMA = cv.All(
     text_sensor.text_sensor_schema(BroetjeTextSensor)
-    .extend(common_entity_schema(ALLOWED_TYPES, default_type="TEXT"))
+    .extend(common_entity_schema(ALLOWED_TYPES))
     .extend(
         {
             cv.GenerateID(CONF_BROETJE_ID): cv.use_id(BroetjeComponent),
