@@ -96,7 +96,7 @@ async def to_code(config):
 
     for conf in config.get(CONF_ON_FRAME, []):
         await automation.build_callback_automation(
-            var, "add_on_frame_callback", [(Frame.const_ref(), "x")], conf
+            var, "add_on_frame_callback", [(Frame.operator("const").operator("ref"), "x")], conf
         )
 
 
