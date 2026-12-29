@@ -88,12 +88,20 @@ static void test_crc_and_length_errors() {
     assert(!parser.feed(b, false));
   }
   assert(parser.crc_errors() == 1);
+  assert(parser.last_error() == ParseError::PARSE_ERROR_CRC);
+  assert(parser.last_error_len() == sizeof(bad_crc));
+  assert(std::memcmp(parser.last_error_bytes(), bad_crc, sizeof(bad_crc)) == 0);
+  parser.clear_last_error();
+  assert(parser.last_error() == ParseError::PARSE_ERROR_NONE);
 
-  const uint8_t bad_len[] = {220, 128, 0, 5, 7};
+  const uint8_t bad_len[] = {220, 128, 0, 5};
   for (uint8_t b : bad_len) {
     assert(!parser.feed(b, false));
   }
   assert(parser.length_errors() == 1);
+  assert(parser.last_error() == ParseError::PARSE_ERROR_LENGTH);
+  assert(parser.last_error_len() == sizeof(bad_len));
+  assert(std::memcmp(parser.last_error_bytes(), bad_len, sizeof(bad_len)) == 0);
 }
 
 static void test_codecs() {

@@ -192,6 +192,12 @@ struct Frame {
   }
 };
 
+enum class ParseError : uint8_t {
+  PARSE_ERROR_NONE = 0,
+  PARSE_ERROR_CRC = 1,
+  PARSE_ERROR_LENGTH = 2,
+};
+
 /// Streaming byte-by-byte BSB frame parser with CRC-16/XMODEM verification.
 class FrameParser {
  public:
@@ -199,6 +205,8 @@ class FrameParser {
   /// Returns true when a complete, CRC-valid frame has been parsed into frame().
   bool feed(uint8_t raw_byte, bool inverted = true) {
     const uint8_t b = inverted ? static_cast<uint8_t>(raw_byte ^ 0xFFU) : raw_byte;
+    this->last_error_ = ParseError::PARSE_ERROR_NONE;
+    this->last_error_len_ = 0;
 
     switch (this->state_) {
       case State::WAIT_SOF:
@@ -227,12 +235,13 @@ class FrameParser {
 
       case State::READ_LEN:
         if (b < MIN_FRAME_LENGTH || b > MAX_FRAME_LENGTH) {
-          this->crc_errors_ += 0;  // Invalid length; resync
+          this->buf_[this->pos_++] = b;
           this->length_errors_++;
+          this->last_error_ = ParseError::PARSE_ERROR_LENGTH;
+          this->last_error_len_ = this->pos_;
           this->reset();
-          // Re-evaluate in case this byte is a new SYNC_BYTE
+          // Re-evaluate in case this byte is a new SYNC_BYTE (buf_[0] is already SYNC_BYTE)
           if (b == SYNC_BYTE) {
-            this->buf_[0] = b;
             this->pos_ = 1;
             this->state_ = State::READ_SRC;
           }
@@ -258,6 +267,8 @@ class FrameParser {
           const uint16_t calc_crc = crc16_xmodem(this->buf_, this->expected_len_ - 2);
           if (rx_crc != calc_crc) {
             this->crc_errors_++;
+            this->last_error_ = ParseError::PARSE_ERROR_CRC;
+            this->last_error_len_ = this->expected_len_;
             this->reset();
             return false;
           }
@@ -288,6 +299,13 @@ class FrameParser {
   const Frame &frame() const { return this->frame_; }
   uint32_t crc_errors() const { return this->crc_errors_; }
   uint32_t length_errors() const { return this->length_errors_; }
+  ParseError last_error() const { return this->last_error_; }
+  const uint8_t *last_error_bytes() const { return this->buf_; }
+  uint8_t last_error_len() const { return this->last_error_len_; }
+  void clear_last_error() {
+    this->last_error_ = ParseError::PARSE_ERROR_NONE;
+    this->last_error_len_ = 0;
+  }
 
  private:
   enum class State : uint8_t {
@@ -305,6 +323,8 @@ class FrameParser {
   Frame frame_{};
   uint32_t crc_errors_{0};
   uint32_t length_errors_{0};
+  ParseError last_error_{ParseError::PARSE_ERROR_NONE};
+  uint8_t last_error_len_{0};
 };
 
 // --- Payload Codecs ---

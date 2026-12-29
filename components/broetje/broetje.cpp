@@ -14,6 +14,14 @@ void BroetjeComponent::setup() {
   // and causing half-duplex TX collisions.
   this->set_rx_full_threshold(1);
   this->set_rx_timeout(2);
+#ifdef USE_SENSOR
+  if (this->crc_errors_sensor_ != nullptr) {
+    this->crc_errors_sensor_->publish_state(0);
+  }
+  if (this->length_errors_sensor_ != nullptr) {
+    this->length_errors_sensor_->publish_state(0);
+  }
+#endif
 }
 
 void BroetjeComponent::dump_config() {
@@ -70,6 +78,8 @@ void BroetjeComponent::loop() {
     this->last_rx_ms_ = now;
     if (this->parser_.feed(byte, this->invert_bus_)) {
       this->handle_rx_frame_(this->parser_.frame(), now);
+    } else if (this->parser_.last_error() != ParseError::PARSE_ERROR_NONE) {
+      this->handle_parse_error_();
     }
   }
 
@@ -122,6 +132,39 @@ void BroetjeComponent::loop() {
       return;
     }
   }
+}
+
+void BroetjeComponent::handle_parse_error_() {
+  const ParseError err = this->parser_.last_error();
+  const uint8_t *bytes = this->parser_.last_error_bytes();
+  const uint8_t len = this->parser_.last_error_len();
+
+  // Format bad frame bytes into a stack buffer (no heap allocation)
+  char hex[MAX_FRAME_LENGTH * 3 + 1]{};
+  size_t pos = 0;
+  for (uint8_t i = 0; i < len && pos + 3 < sizeof(hex); i++) {
+    int written = snprintf(hex + pos, sizeof(hex) - pos, i == 0 ? "%02X" : " %02X", bytes[i]);
+    if (written > 0) {
+      pos += static_cast<size_t>(written);
+    }
+  }
+
+  if (err == ParseError::PARSE_ERROR_CRC) {
+    ESP_LOGW(TAG, "BSB CRC error (total=%" PRIu32 ", len=%u): [%s]", this->parser_.crc_errors(), len, hex);
+#ifdef USE_SENSOR
+    if (this->crc_errors_sensor_ != nullptr) {
+      this->crc_errors_sensor_->publish_state(this->parser_.crc_errors());
+    }
+#endif
+  } else if (err == ParseError::PARSE_ERROR_LENGTH) {
+    ESP_LOGW(TAG, "BSB invalid length (total=%" PRIu32 ", len=%u): [%s]", this->parser_.length_errors(), len, hex);
+#ifdef USE_SENSOR
+    if (this->length_errors_sensor_ != nullptr) {
+      this->length_errors_sensor_->publish_state(this->parser_.length_errors());
+    }
+#endif
+  }
+  this->parser_.clear_last_error();
 }
 
 void BroetjeComponent::handle_rx_frame_(const Frame &frame, uint32_t now) {

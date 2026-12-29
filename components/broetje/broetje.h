@@ -4,7 +4,11 @@
 #include "broetje_protocol.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
+#ifdef USE_SENSOR
+#include "esphome/components/sensor/sensor.h"
+#endif
 
 namespace esphome::broetje {
 
@@ -25,6 +29,11 @@ class BroetjeComponent final : public Component, public uart::UARTDevice {
   void set_retry_interval(uint32_t interval_ms) { this->retry_interval_ms_ = interval_ms; }
   void set_retry_count(uint8_t count) { this->retry_count_ = count; }
   void set_invert_bus(bool invert) { this->invert_bus_ = invert; }
+
+#ifdef USE_SENSOR
+  SUB_SENSOR(crc_errors)
+  SUB_SENSOR(length_errors)
+#endif
 
   uint32_t get_retry_interval() const { return this->retry_interval_ms_; }
   uint8_t get_retry_count() const { return this->retry_count_; }
@@ -50,6 +59,7 @@ class BroetjeComponent final : public Component, public uart::UARTDevice {
  protected:
   bool is_bus_idle_(uint32_t now);
   void enqueue_or_send_(const Frame &frame);
+  void handle_parse_error_();
   void handle_rx_frame_(const Frame &frame, uint32_t now);
   void write_frame_(const Frame &frame, uint32_t now);
 

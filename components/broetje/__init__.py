@@ -1,8 +1,14 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import automation
-from esphome.components import uart
-from esphome.const import CONF_DATA, CONF_ID, CONF_TIME
+from esphome.components import sensor as esphome_sensor, uart
+from esphome.const import (
+    CONF_DATA,
+    CONF_ID,
+    CONF_TIME,
+    ENTITY_CATEGORY_DIAGNOSTIC,
+    STATE_CLASS_TOTAL_INCREASING,
+)
 
 from .fields import (
     CONF_FIELD,
@@ -25,6 +31,8 @@ CONF_RETRY_INTERVAL = "retry_interval"
 CONF_RETRY_COUNT = "retry_count"
 CONF_INVERT_BUS = "invert_bus"
 CONF_ON_FRAME = "on_frame"
+CONF_CRC_ERRORS = "crc_errors"
+CONF_LENGTH_ERRORS = "length_errors"
 CONF_SCHEDULE = "schedule"
 CONF_PACKET_TYPE = "packet_type"
 
@@ -48,6 +56,16 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_RETRY_COUNT, default=3): cv.int_range(min=1, max=20),
             cv.Optional(CONF_INVERT_BUS, default=True): cv.boolean,
             cv.Optional(CONF_ON_FRAME): automation.validate_automation({}),
+            cv.Optional(CONF_CRC_ERRORS): esphome_sensor.sensor_schema(
+                accuracy_decimals=0,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+                state_class=STATE_CLASS_TOTAL_INCREASING,
+            ),
+            cv.Optional(CONF_LENGTH_ERRORS): esphome_sensor.sensor_schema(
+                accuracy_decimals=0,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+                state_class=STATE_CLASS_TOTAL_INCREASING,
+            ),
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -67,6 +85,13 @@ async def to_code(config):
     cg.add(var.set_retry_interval(config[CONF_RETRY_INTERVAL]))
     cg.add(var.set_retry_count(config[CONF_RETRY_COUNT]))
     cg.add(var.set_invert_bus(config[CONF_INVERT_BUS]))
+
+    if (crc_err_conf := config.get(CONF_CRC_ERRORS)) is not None:
+        sens = await esphome_sensor.new_sensor(crc_err_conf)
+        cg.add(var.set_crc_errors_sensor(sens))
+    if (len_err_conf := config.get(CONF_LENGTH_ERRORS)) is not None:
+        sens = await esphome_sensor.new_sensor(len_err_conf)
+        cg.add(var.set_length_errors_sensor(sens))
 
     for conf in config.get(CONF_ON_FRAME, []):
         await automation.build_callback_automation(
